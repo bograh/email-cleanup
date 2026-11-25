@@ -207,3 +207,45 @@ func TestFallbackAnalysisIsRetried(t *testing.T) {
 		t.Fatalf("real verdict should clear retry, need = %v", emails(need))
 	}
 }
+
+func TestRefreshKeepsCleanedWithoutNewMail(t *testing.T) {
+	s := openTest(t)
+	insert(t, s, msg("u1", "news@shop.com", 3))
+	refresh(t, s)
+	if err := s.SetSenderStatus(ctx, "news@shop.com", StatusCleaned); err != nil {
+		t.Fatal(err)
+	}
+	refresh(t, s)
+	got, _ := s.GetSender(ctx, "news@shop.com")
+	if got.MessageCount != 1 || got.Status != StatusCleaned {
+		t.Fatalf("cleaned sender without new mail = %+v", got)
+	}
+	insert(t, s, msg("u2", "news@shop.com", 0))
+	refresh(t, s)
+	got, _ = s.GetSender(ctx, "news@shop.com")
+	if got.Status != StatusPending {
+		t.Fatalf("new mail should reopen: %+v", got)
+	}
+}
+
+func TestFallbackFlag(t *testing.T) {
+	s := openTest(t)
+	insert(t, s, msg("f1", "flaky@x.com", 0))
+	refresh(t, s)
+	if got, _ := s.GetSender(ctx, "flaky@x.com"); got.Fallback {
+		t.Fatal("unanalyzed should not be fallback")
+	}
+	fb := Analysis{Category: "Other", Summary: "Could not analyze", Recommendation: "keep"}
+	if err := s.SaveFallbackAnalysis(ctx, "flaky@x.com", fb, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetSender(ctx, "flaky@x.com"); !got.Fallback {
+		t.Fatal("fallback flag not set")
+	}
+	if err := s.SaveAnalysis(ctx, "flaky@x.com", Analysis{Category: "Promotions", Summary: "d", Recommendation: "trash", Confidence: 0.9}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetSender(ctx, "flaky@x.com"); got.Fallback {
+		t.Fatal("fallback flag not cleared")
+	}
+}

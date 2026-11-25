@@ -110,6 +110,9 @@ func (s *Service) apply(ctx context.Context, email string, kind Kind) Result {
 		if err != nil {
 			return Result{Action: kind, Err: err}
 		}
+		if !sender.Analyzed || sender.Fallback {
+			return Result{Action: Recommended, OK: false, Detail: "Not analyzed yet, skipped"}
+		}
 		switch sender.Recommendation {
 		case "unsubscribe":
 			return s.unsubscribe(ctx, email, true)

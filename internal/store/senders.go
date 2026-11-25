@@ -29,6 +29,7 @@ type Sender struct {
 	Recommendation string
 	Confidence     float64
 	Analyzed       bool
+	Fallback       bool // placeholder verdict from a failed analysis; will be retried
 	Status         string
 }
 
@@ -61,19 +62,20 @@ type Analysis struct {
 }
 
 const senderCols = `email, domain, display_name, message_count, latest_date, has_unsubscribe,
-	category, summary, recommendation, confidence, analyzed_at, status`
+	category, summary, recommendation, confidence, analyzed_at, analyzed_count, status`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanSender(sc scanner) (Sender, error) {
 	var s Sender
-	var latest, analyzedAt int64
+	var latest, analyzedAt, analyzedCount int64
 	var hasUnsub int
 	err := sc.Scan(&s.Email, &s.Domain, &s.DisplayName, &s.MessageCount, &latest, &hasUnsub,
-		&s.Category, &s.Summary, &s.Recommendation, &s.Confidence, &analyzedAt, &s.Status)
+		&s.Category, &s.Summary, &s.Recommendation, &s.Confidence, &analyzedAt, &analyzedCount, &s.Status)
 	s.LatestDate = fromUnix(latest)
 	s.HasUnsubscribe = hasUnsub == 1
 	s.Analyzed = analyzedAt != 0
+	s.Fallback = analyzedCount == -1
 	return s, err
 }
 
@@ -113,7 +115,7 @@ func (s *Store) RefreshSenders(ctx context.Context) error {
 		  message_count = excluded.message_count,
 		  latest_date = excluded.latest_date,
 		  has_unsubscribe = excluded.has_unsubscribe,
-		  status = CASE WHEN senders.status = 'cleaned' AND excluded.message_count > 0 THEN 'pending' ELSE senders.status END`)
+		  status = CASE WHEN senders.status = 'cleaned' AND excluded.message_count > 0 AND excluded.latest_date > senders.latest_date THEN 'pending' ELSE senders.status END`)
 	return err
 }
 

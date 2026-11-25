@@ -18,7 +18,11 @@ templ ConfirmBulk(action string, senders []store.Sender, total int) {
 					<li>
 						{ s.Email } ({ Itoa(s.MessageCount) })
 						if action == "recommended" {
-							→ { s.Recommendation }
+							if !s.Analyzed || s.Fallback {
+								→ skip (not analyzed)
+							} else {
+								→ { s.Recommendation }
+							}
 						}
 					</li>
 				}

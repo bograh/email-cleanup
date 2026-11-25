@@ -202,3 +202,43 @@ func TestRecommended(t *testing.T) {
 		t.Fatalf("keep = %+v", res)
 	}
 }
+
+func TestUnsubscribeSurvivesLaterActions(t *testing.T) {
+	svc, st, _ := setup(t)
+	seed(t, st, "a@shop.com", []string{"a1"}, "<mailto:leave@shop.com>", "", "")
+	seed(t, st, "b@shop.com", []string{"b1"}, "", "", "")
+	if res := svc.Apply(ctx, "a@shop.com", Unsubscribe); !res.OK {
+		t.Fatalf("unsub = %+v", res)
+	}
+	if res := svc.Apply(ctx, "b@shop.com", Trash); !res.OK {
+		t.Fatalf("trash = %+v", res)
+	}
+	if s, _ := st.GetSender(ctx, "a@shop.com"); s.Status != store.StatusCleaned {
+		t.Fatalf("a status = %s", s.Status)
+	}
+}
+
+func TestRecommendedSkipsUnanalyzedAndFallback(t *testing.T) {
+	svc, st, fake := setup(t)
+	seed(t, st, "new@x.com", []string{"n1"}, "", "", "")
+	seed(t, st, "fb@x.com", []string{"f1"}, "", "", "")
+	if err := st.SaveFallbackAnalysis(ctx, "fb@x.com", store.Analysis{Category: "Other", Summary: "x", Recommendation: "keep"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []string{"new@x.com", "fb@x.com"} {
+		res := svc.Apply(ctx, e, Recommended)
+		if res.OK || res.Detail != "Not analyzed yet, skipped" {
+			t.Fatalf("%s = %+v", e, res)
+		}
+		if s, _ := st.GetSender(ctx, e); s.Status != store.StatusPending {
+			t.Fatalf("%s status = %s", e, s.Status)
+		}
+	}
+	need, _ := st.SendersNeedingAnalysis(ctx)
+	if len(need) != 2 {
+		t.Fatalf("need = %v", need)
+	}
+	if len(fake.ModifyCalls()) != 0 {
+		t.Fatal("unexpected modify")
+	}
+}

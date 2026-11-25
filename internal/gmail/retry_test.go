@@ -56,9 +56,22 @@ func TestWithRetryMapsAuthErrors(t *testing.T) {
 	if !errors.Is(err, ErrAuth) {
 		t.Fatalf("401: %v", err)
 	}
-	re := &oauth2.RetrieveError{Response: &http.Response{Status: "400 Bad Request", StatusCode: 400}, Body: []byte(`{"error":"invalid_grant"}`)}
+	re := &oauth2.RetrieveError{Response: &http.Response{Status: "400 Bad Request", StatusCode: 400}, Body: []byte(`{"error":"invalid_grant"}`), ErrorCode: "invalid_grant"}
 	err = withRetry(context.Background(), func() error { return re })
 	if !errors.Is(err, ErrAuth) {
 		t.Fatalf("RetrieveError: %v", err)
+	}
+}
+
+func TestWithRetryRetriesTransientTokenErrors(t *testing.T) {
+	fastRetry(t)
+	calls := 0
+	re := &oauth2.RetrieveError{Response: &http.Response{Status: "503 Service Unavailable", StatusCode: 503}}
+	err := withRetry(context.Background(), func() error { calls++; return re })
+	if calls <= 1 {
+		t.Fatalf("503 token error not retried: calls %d", calls)
+	}
+	if errors.Is(err, ErrAuth) {
+		t.Fatalf("503 token error reported as auth failure: %v", err)
 	}
 }

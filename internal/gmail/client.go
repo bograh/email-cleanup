@@ -19,6 +19,9 @@ type Client struct{ svc *gmailapi.Service }
 // NewClient builds a Gmail client. onRefresh is called with every newly refreshed token.
 func NewClient(cfg *oauth2.Config, tok *oauth2.Token, onRefresh func(*oauth2.Token)) (*Client, error) {
 	// Background context: the token source outlives any single request.
+	if tok == nil {
+		return nil, errors.New("gmail: nil token")
+	}
 	ctx := context.Background()
 	ts := &persistingSource{base: cfg.TokenSource(ctx, tok), save: onRefresh, last: tok.AccessToken}
 	svc, err := gmailapi.NewService(ctx, option.WithTokenSource(ts))

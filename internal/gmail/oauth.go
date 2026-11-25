@@ -39,12 +39,13 @@ func (p *persistingSource) Token() (*oauth2.Token, error) {
 		return nil, err
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if t.AccessToken != p.last {
+	changed := t.AccessToken != p.last
+	if changed {
 		p.last = t.AccessToken
-		if p.save != nil {
-			p.save(t)
-		}
+	}
+	p.mu.Unlock()
+	if changed && p.save != nil {
+		p.save(t)
 	}
 	return t, nil
 }

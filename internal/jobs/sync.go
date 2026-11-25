@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -76,6 +77,10 @@ func (s *Syncer) Run(ctx context.Context, rep *Reporter, window string) error {
 	for _, id := range missing {
 		g.Go(func() error {
 			meta, err := s.Mailbox.GetMetadata(gctx, id)
+			if errors.Is(err, gmail.ErrNotFound) {
+				rep.Add(1) // deleted between list and fetch
+				return nil
+			}
 			if err != nil {
 				return fmt.Errorf("fetch message %s: %w", id, err)
 			}

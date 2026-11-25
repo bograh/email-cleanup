@@ -72,6 +72,22 @@ func TestSyncFetchesAndBuildsSenders(t *testing.T) {
 	}
 }
 
+func TestSyncSkipsMessagesDeletedMidSync(t *testing.T) {
+	st := openStore(t)
+	fake := fakeWithMail()
+	fake.GetErr["m2"] = gmail.ErrNotFound
+	if err := (&Syncer{Store: st, Mailbox: fake}).Run(ctx, testReporter(), "6m"); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := st.InboxMessageIDs(ctx, "news@shop.com")
+	if err != nil || len(ids) != 1 || ids[0] != "m1" {
+		t.Fatalf("news ids = %v err %v", ids, err)
+	}
+	if _, err := st.GetSender(ctx, "friend@mail.com"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSyncSkipsKnownAndArchivesRemoved(t *testing.T) {
 	st := openStore(t)
 	fake := fakeWithMail()

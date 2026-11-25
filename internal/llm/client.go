@@ -53,11 +53,14 @@ type chatResponse struct {
 }
 
 type HTTPError struct {
+	URL    string
 	Status int
 	Body   string
 }
 
-func (e *HTTPError) Error() string { return fmt.Sprintf("llm: HTTP %d: %s", e.Status, e.Body) }
+func (e *HTTPError) Error() string {
+	return fmt.Sprintf("llm: %s returned HTTP %d: %s", e.URL, e.Status, e.Body)
+}
 
 // ChatJSON sends messages asking for a JSON object reply and returns the reply content.
 // Network errors, 429 and 5xx responses are retried with exponential backoff.
@@ -117,7 +120,7 @@ func (c *Client) doOnce(ctx context.Context, payload []byte) (content string, re
 		if len(b) > 300 {
 			b = b[:300]
 		}
-		return "", resp.StatusCode == 429 || resp.StatusCode >= 500, &HTTPError{Status: resp.StatusCode, Body: b}
+		return "", resp.StatusCode == 429 || resp.StatusCode >= 500, &HTTPError{URL: req.URL.String(), Status: resp.StatusCode, Body: b}
 	}
 	var cr chatResponse
 	if err := json.Unmarshal(body, &cr); err != nil {

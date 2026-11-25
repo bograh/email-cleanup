@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -68,12 +70,14 @@ func run() error {
 		})
 	}
 
+	runner := jobs.NewRunner(ctx)
 	handler := web.New(web.Deps{
-		Store:      st,
-		OAuth:      oauthCfg,
-		NewMailbox: newMailbox,
-		Classifier: llm.New(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel),
-		Runner:     jobs.NewRunner(ctx),
+		Store:        st,
+		OAuth:        oauthCfg,
+		NewMailbox:   newMailbox,
+		Classifier:   llm.New(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel),
+		Runner:       runner,
+		AllowedHosts: allowedHosts(cfg.Addr),
 	})
 	srv := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 
@@ -92,5 +96,28 @@ func run() error {
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return srv.Shutdown(shutdownCtx)
+	shutdownErr := srv.Shutdown(shutdownCtx)
+	// Let a running job finish (it was cancelled via ctx) before st.Close runs.
+	done := make(chan struct{})
+	go func() { runner.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		log.Printf("shutdown: timed out waiting for the running job")
+	}
+	return shutdownErr
+}
+
+// allowedHosts lists the Host header values the dashboard accepts.
+func allowedHosts(addr string) []string {
+	hosts := []string{addr}
+	if _, port, err := net.SplitHostPort(addr); err == nil {
+		for _, h := range []string{"127.0.0.1", "localhost", "[::1]"} {
+			hp := h + ":" + port
+			if !slices.Contains(hosts, hp) {
+				hosts = append(hosts, hp)
+			}
+		}
+	}
+	return hosts
 }

@@ -84,6 +84,10 @@ func (c *Client) GetMetadata(ctx context.Context, id string) (MessageMeta, error
 		meta = metaFromMessage(m)
 		return nil
 	})
+	var ge *googleapi.Error
+	if errors.As(err, &ge) && ge.Code == 404 {
+		return meta, fmt.Errorf("%w: %v", ErrNotFound, err)
+	}
 	return meta, err
 }
 

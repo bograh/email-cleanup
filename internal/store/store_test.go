@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -32,6 +33,19 @@ func TestOpenIsIdempotent(t *testing.T) {
 		t.Fatalf("reopen: %v", err)
 	}
 	s2.Close()
+}
+
+func TestOpenRestrictsPermissions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	fi, err := os.Stat(path)
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v err %v", fi.Mode().Perm(), err)
+	}
 }
 
 func TestSettings(t *testing.T) {

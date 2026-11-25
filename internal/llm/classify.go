@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -143,6 +144,9 @@ func normalize(v string, allowed []string, def string) string {
 }
 
 func clamp(f float64) float64 {
+	if math.IsNaN(f) {
+		return 0
+	}
 	if f < 0 {
 		return 0
 	}

@@ -37,6 +37,13 @@ func TestParseVerdictsNormalizes(t *testing.T) {
 	}
 }
 
+func TestParseVerdictsNaNConfidence(t *testing.T) {
+	got, err := ParseVerdicts(`{"senders":[{"email":"news@shop.com","category":"Promotions","summary":"x","recommendation":"keep","confidence":"NaN"}]}`, inputs)
+	if err != nil || len(got) != 1 || got[0].Confidence != 0 {
+		t.Fatalf("got %+v err %v", got, err)
+	}
+}
+
 func TestParseVerdictsCodeFenceAndLongSummary(t *testing.T) {
 	fence := strings.Repeat("`", 3)
 	long := strings.Repeat("x", 300)

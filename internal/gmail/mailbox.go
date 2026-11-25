@@ -12,6 +12,9 @@ const (
 	LabelTrash = "TRASH"
 )
 
+// ErrNotFound means the message no longer exists (e.g. deleted after listing).
+var ErrNotFound = errors.New("gmail: message not found")
+
 // ErrAuth wraps errors caused by an expired or revoked authorization.
 var ErrAuth = errors.New("gmail: authorization expired or revoked")
 

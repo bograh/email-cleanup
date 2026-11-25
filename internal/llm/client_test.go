@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -99,6 +100,9 @@ func TestChatJSONDoesNotRetryClientErrors(t *testing.T) {
 	var he *HTTPError
 	if !errors.As(err, &he) || he.Status != 401 {
 		t.Fatalf("err = %v", err)
+	}
+	if !strings.Contains(err.Error(), srv.URL+"/v1/chat/completions") {
+		t.Fatalf("error should name the endpoint: %v", err)
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("calls = %d", calls.Load())

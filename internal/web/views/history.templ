@@ -1,0 +1,46 @@
+package views
+
+import "email-cleanup/internal/store"
+
+templ History(logs []store.ActionLog) {
+	@Layout("History · Email Cleanup") {
+		<header class="flex items-center justify-between border-b border-zinc-200 pb-4 dark:border-zinc-800">
+			<h1 class="text-lg font-semibold">Action history</h1>
+			<a href="/" class="text-sm underline">Back to dashboard</a>
+		</header>
+		if len(logs) == 0 {
+			<p class="py-12 text-center text-sm text-zinc-500">No actions yet.</p>
+		} else {
+			<div class="mt-6 overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+				<table class="w-full text-left text-sm">
+					<thead class="bg-zinc-100 text-xs uppercase text-zinc-500 dark:bg-zinc-950">
+						<tr>
+							<th class="p-2">When</th>
+							<th class="p-2">Sender</th>
+							<th class="p-2">Action</th>
+							<th class="p-2 text-right">Msgs</th>
+							<th class="p-2">Result</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, l := range logs {
+							<tr class="border-t border-zinc-200 dark:border-zinc-800">
+								<td class="whitespace-nowrap p-2 text-zinc-500">{ FmtAgo(l.CreatedAt) }</td>
+								<td class="p-2">{ l.SenderEmail }</td>
+								<td class="p-2">{ l.Action }</td>
+								<td class="p-2 text-right tabular-nums">{ Itoa(l.MessageCount) }</td>
+								<td class="p-2">
+									if l.OK {
+										<span class="text-emerald-700 dark:text-emerald-400">{ l.Detail }</span>
+									} else {
+										<span class="text-red-600 dark:text-red-400">{ l.Detail }</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}

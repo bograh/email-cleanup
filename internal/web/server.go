@@ -48,4 +48,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /jobs/analyze", s.handleAnalyze)
 	s.mux.HandleFunc("GET /jobs/status", s.handleJobStatus)
 	s.mux.HandleFunc("POST /settings/window", s.handleSetWindow)
+
+	s.mux.HandleFunc("POST /senders/{email}/actions/{action}", s.handleAction)
+	s.mux.HandleFunc("POST /actions/bulk/confirm", s.handleBulkConfirm)
+	s.mux.HandleFunc("POST /actions/bulk", s.handleBulkApply)
+	s.mux.HandleFunc("GET /history", s.handleHistory)
 }

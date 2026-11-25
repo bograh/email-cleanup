@@ -97,6 +97,31 @@ func TestAnalyzeRetriesMissingSendersOnce(t *testing.T) {
 	if b.Category != "Other" || b.Recommendation != "keep" || !b.Analyzed {
 		t.Fatalf("b = %+v", b)
 	}
+	need, _ := st.SendersNeedingAnalysis(ctx)
+	if len(need) != 1 || need[0].Email != "b@x.com" {
+		t.Fatalf("only b should be retried next run, need = %+v", need)
+	}
+}
+
+func TestAnalyzeRetrySucceeds(t *testing.T) {
+	st := openStore(t)
+	seedSenders(t, st)
+	fc := &fakeClassifier{fn: func(call int, in []llm.SenderInput) ([]llm.Verdict, error) {
+		if call == 1 {
+			return verdictsFor(in, "b@x.com"), nil // omits b once
+		}
+		return verdictsFor(in, ""), nil
+	}}
+	if err := (&Analyzer{Store: st, LLM: fc}).Run(ctx, testReporter()); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := st.GetSender(ctx, "b@x.com")
+	if b.Category != "Promotions" || !b.Analyzed {
+		t.Fatalf("b = %+v", b)
+	}
+	if need, _ := st.SendersNeedingAnalysis(ctx); len(need) != 0 {
+		t.Fatalf("still need analysis: %+v", need)
+	}
 }
 
 func TestAnalyzeFallsBackOnFailedBatch(t *testing.T) {
@@ -128,6 +153,10 @@ func TestAnalyzeErrorsWhenEveryBatchFails(t *testing.T) {
 	err := (&Analyzer{Store: st, LLM: fc}).Run(ctx, testReporter())
 	if err == nil || !strings.Contains(err.Error(), "llm down") {
 		t.Fatalf("err = %v", err)
+	}
+	need, _ := st.SendersNeedingAnalysis(ctx)
+	if len(need) != 3 {
+		t.Fatalf("fallback senders should stay retryable, need = %d", len(need))
 	}
 }
 

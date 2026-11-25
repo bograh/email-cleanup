@@ -182,3 +182,28 @@ func TestSendersNeedingAnalysis(t *testing.T) {
 		t.Fatalf("new mail should trigger re-analysis: %v", emails(need))
 	}
 }
+
+func TestFallbackAnalysisIsRetried(t *testing.T) {
+	s := openTest(t)
+	insert(t, s, msg("f1", "flaky@x.com", 0))
+	refresh(t, s)
+	fb := Analysis{Category: "Other", Summary: "Could not analyze", Recommendation: "keep"}
+	if err := s.SaveFallbackAnalysis(ctx, "flaky@x.com", fb, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetSender(ctx, "flaky@x.com")
+	if !got.Analyzed || got.Category != "Other" || got.Summary != "Could not analyze" {
+		t.Fatalf("fallback not saved: %+v", got)
+	}
+	need, _ := s.SendersNeedingAnalysis(ctx)
+	if got := emails(need); len(got) != 1 || got[0] != "flaky@x.com" {
+		t.Fatalf("fallback sender should be retried, need = %v", got)
+	}
+	if err := s.SaveAnalysis(ctx, "flaky@x.com", Analysis{Category: "Promotions", Summary: "Deals", Recommendation: "unsubscribe", Confidence: 0.9}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	need, _ = s.SendersNeedingAnalysis(ctx)
+	if len(need) != 0 {
+		t.Fatalf("real verdict should clear retry, need = %v", emails(need))
+	}
+}

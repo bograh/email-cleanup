@@ -52,10 +52,19 @@ func (a *Analyzer) Run(ctx context.Context, rep *Reporter) error {
 	rep.Phase("analyzing senders", len(inputs))
 	var batches, failed int
 	var lastErr error
-	save := func(v llm.Verdict) error {
-		if err := a.Store.SaveAnalysis(ctx, v.Email, store.Analysis{
+	// save stores a verdict and counts it toward progress. Fallbacks use
+	// SaveFallbackAnalysis so the sender is selected again on the next run.
+	save := func(v llm.Verdict, fallback bool) error {
+		an := store.Analysis{
 			Category: v.Category, Summary: v.Summary, Recommendation: v.Recommendation, Confidence: v.Confidence,
-		}, now()); err != nil {
+		}
+		var err error
+		if fallback {
+			err = a.Store.SaveFallbackAnalysis(ctx, v.Email, an, now())
+		} else {
+			err = a.Store.SaveAnalysis(ctx, v.Email, an, now())
+		}
+		if err != nil {
 			return err
 		}
 		rep.Add(1)
@@ -73,7 +82,7 @@ func (a *Analyzer) Run(ctx context.Context, rep *Reporter) error {
 			failed++
 			lastErr = err
 			for _, in := range batch {
-				if err := save(llm.Fallback(in.Email)); err != nil {
+				if err := save(llm.Fallback(in.Email), true); err != nil {
 					return nil, err
 				}
 			}
@@ -88,11 +97,11 @@ func (a *Analyzer) Run(ctx context.Context, rep *Reporter) error {
 			v, ok := got[strings.ToLower(in.Email)]
 			switch {
 			case ok:
-				if err := save(v); err != nil {
+				if err := save(v, false); err != nil {
 					return nil, err
 				}
 			case final:
-				if err := save(llm.Fallback(in.Email)); err != nil {
+				if err := save(llm.Fallback(in.Email), true); err != nil {
 					return nil, err
 				}
 			default:

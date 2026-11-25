@@ -210,3 +210,13 @@ func (s *Store) SaveAnalysis(ctx context.Context, email string, a Analysis, at t
 		a.Category, a.Summary, a.Recommendation, a.Confidence, unix(at), strings.ToLower(email))
 	return err
 }
+
+// SaveFallbackAnalysis stores a placeholder verdict but leaves the sender
+// selected by SendersNeedingAnalysis so the next Analyze run retries it.
+// message_count is never negative, so analyzed_count = -1 never matches it.
+func (s *Store) SaveFallbackAnalysis(ctx context.Context, email string, a Analysis, at time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE senders SET category = ?, summary = ?, recommendation = ?,
+		confidence = ?, analyzed_at = ?, analyzed_count = -1 WHERE email = ?`,
+		a.Category, a.Summary, a.Recommendation, a.Confidence, unix(at), strings.ToLower(email))
+	return err
+}

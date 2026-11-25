@@ -4,6 +4,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 
 	"email-cleanup/internal/gmail"
@@ -69,10 +70,13 @@ func (s *Service) Apply(ctx context.Context, email string, kind Kind) Result {
 	if s.Now != nil {
 		now = s.Now
 	}
-	_ = s.Store.LogAction(ctx, store.ActionLog{
+	if err := s.Store.LogAction(ctx, store.ActionLog{
 		SenderEmail: email, Action: string(res.Action), MessageCount: res.Messages,
 		OK: res.OK, Detail: res.Detail, CreatedAt: now(),
-	})
+	}); err != nil {
+		// The Gmail change already happened; surface the missing audit row in the server log.
+		log.Printf("actions: log %s for %s: %v", res.Action, email, err)
+	}
 	return res
 }
 

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -135,15 +136,15 @@ func TestKeep(t *testing.T) {
 
 func TestUnsubscribeOneClick(t *testing.T) {
 	svc, st, _ := setup(t)
-	hit := false
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit = true }))
+	var hit atomic.Bool
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit.Store(true) }))
 	defer srv.Close()
 	svc.Unsub.HTTP = srv.Client()
 	seed(t, st, "news@shop.com", []string{"m1"}, "<"+srv.URL+"/u>", "List-Unsubscribe=One-Click", "")
 
 	res := svc.Apply(ctx, "news@shop.com", Unsubscribe)
-	if !res.OK || !hit || res.Detail != "Unsubscribed via one-click" {
-		t.Fatalf("res = %+v hit %v", res, hit)
+	if !res.OK || !hit.Load() || res.Detail != "Unsubscribed via one-click" {
+		t.Fatalf("res = %+v hit %v", res, hit.Load())
 	}
 	s, _ := st.GetSender(ctx, "news@shop.com")
 	if s.Status != store.StatusCleaned {

@@ -2,6 +2,7 @@ package unsubscribe
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -113,5 +114,64 @@ func TestDoManualAndNone(t *testing.T) {
 	res, err = New(nil).Do(context.Background(), Options{})
 	if err != nil || res.Method != MethodNone {
 		t.Fatalf("none: %+v %v", res, err)
+	}
+}
+
+func TestParseMailtoRejectsHeaderInjection(t *testing.T) {
+	cases := []struct{ name, raw string }{
+		{"subject CRLF Bcc", "mailto:u@list.com?subject=x%0d%0aBcc:x@y.com"},
+		{"subject LF only", "mailto:u@list.com?subject=x%0aBcc:x@y.com"},
+		{"to CRLF Bcc", "mailto:a@x.com%0d%0aBcc:v@y.com"},
+		{"to comma list", "mailto:a@x.com,b@y.com"},
+		{"to missing", "mailto:?subject=x"},
+		{"to not an address", "mailto:not-an-address"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if to, subj, body, err := ParseMailto(c.raw); err == nil {
+				t.Fatalf("expected error, got to=%q subject=%q body=%q", to, subj, body)
+			}
+		})
+	}
+}
+
+func TestParseMailtoBodyMayContainNewlines(t *testing.T) {
+	_, _, body, err := ParseMailto("mailto:u@list.com?body=line1%0Aline2")
+	if err != nil || body != "line1\nline2" {
+		t.Fatalf("body %q err %v", body, err)
+	}
+}
+
+func TestParseMailtoSubjectKeyIsDeterministic(t *testing.T) {
+	for i := 0; i < 50; i++ {
+		_, subj, _, err := ParseMailto("mailto:u@list.com?Subject=a&subject=b")
+		if err != nil || subj != "a" {
+			t.Fatalf("iteration %d: subject %q err %v", i, subj, err)
+		}
+	}
+}
+
+func TestDoOneClickRefusesHTTPRedirect(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://example.com/", http.StatusFound)
+	}))
+	defer srv.Close()
+	u := New(nil)
+	u.HTTP.Transport = srv.Client().Transport
+	if _, err := u.Do(context.Background(), Options{HTTPS: []string{srv.URL + "/u"}, OneClick: true}); err == nil {
+		t.Fatal("expected error for non-https redirect")
+	}
+}
+
+type failingMail struct{}
+
+func (failingMail) SendMail(context.Context, string, string, string) error {
+	return errors.New("smtp down")
+}
+
+func TestDoSurfacesSendMailError(t *testing.T) {
+	res, err := New(failingMail{}).Do(context.Background(), Options{Mailto: []string{"mailto:u@list.com"}})
+	if err == nil || res.Method != MethodMailto || res.Done {
+		t.Fatalf("res %+v err %v", res, err)
 	}
 }

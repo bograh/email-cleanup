@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -47,7 +49,10 @@ func Parse(header, post string) Options {
 	return o
 }
 
-// ParseMailto splits a mailto URI. Subject and body default to "unsubscribe".
+// ParseMailto splits a mailto URI into a single validated recipient address,
+// subject and body. Subject and body default to "unsubscribe". Values come
+// from untrusted headers, so CR/LF in the recipient or subject is rejected to
+// prevent header injection. The body may contain newlines.
 func ParseMailto(raw string) (to, subject, body string, err error) {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -66,13 +71,39 @@ func ParseMailto(raw string) (to, subject, body string, err error) {
 	if to == "" {
 		return "", "", "", errors.New("mailto URI has no address")
 	}
-	for k, v := range u.Query() {
+	if strings.ContainsAny(to, "\r\n") {
+		return "", "", "", errors.New("mailto address contains line break")
+	}
+	addr, err := mail.ParseAddress(to)
+	if err != nil {
+		return "", "", "", fmt.Errorf("invalid mailto address %q: %w", to, err)
+	}
+
+	// Visit keys in sorted order so the result never depends on map iteration.
+	q := u.Query()
+	keys := make([]string, 0, len(q))
+	for k := range q {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := q[k]
+		if len(v) == 0 {
+			continue
+		}
 		switch strings.ToLower(k) {
 		case "subject":
-			subject = v[0]
+			if subject == "" {
+				subject = v[0]
+			}
 		case "body":
-			body = v[0]
+			if body == "" {
+				body = v[0]
+			}
 		}
+	}
+	if strings.ContainsAny(subject, "\r\n") {
+		return "", "", "", errors.New("mailto subject contains line break")
 	}
 	if subject == "" {
 		subject = "unsubscribe"
@@ -80,7 +111,7 @@ func ParseMailto(raw string) (to, subject, body string, err error) {
 	if body == "" {
 		body = "unsubscribe"
 	}
-	return to, subject, body, nil
+	return addr.Address, subject, body, nil
 }
 
 type MailSender interface {

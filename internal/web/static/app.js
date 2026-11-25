@@ -15,14 +15,24 @@
     if (count) count.textContent = String(n);
   }
 
+  // Highlight the card matching the active category filter. The overview is
+  // re-rendered by htmx after syncs and actions, so this runs after every swap.
+  function syncCategoryCards() {
+    var filters = document.getElementById('filters');
+    if (!filters) return;
+    var current = filters.querySelector('input[name="category"]').value;
+    document.querySelectorAll('[data-category]').forEach(function (c) {
+      c.classList.toggle('ring-2', c.dataset.category === current);
+    });
+  }
+
   document.addEventListener('click', function (e) {
     var card = e.target.closest('[data-category]');
     if (card) {
       var filters = document.getElementById('filters');
+      if (!filters) return;
       filters.querySelector('input[name="category"]').value = card.dataset.category;
-      document.querySelectorAll('[data-category]').forEach(function (c) {
-        c.classList.toggle('ring-2', c === card);
-      });
+      syncCategoryCards();
       htmx.trigger(filters, 'change');
       return;
     }
@@ -38,5 +48,8 @@
     if (e.target.matches('[data-select-all], input[name="senders"]')) updateBulk();
   });
 
-  document.addEventListener('htmx:afterSettle', updateBulk);
+  document.addEventListener('htmx:afterSettle', function () {
+    updateBulk();
+    syncCategoryCards();
+  });
 })();

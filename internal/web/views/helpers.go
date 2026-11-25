@@ -122,3 +122,8 @@ func rowClass(st RowState) string {
 	}
 	return ""
 }
+
+// DisconnectPrompt is the confirmation shown before disconnecting the account.
+func DisconnectPrompt(account string) string {
+	return "Disconnect " + account + "?\n\nThis revokes the app's access to your Gmail and deletes the cached mail data on this computer. Your action history is kept. You can reconnect at any time."
+}

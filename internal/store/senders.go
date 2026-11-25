@@ -222,3 +222,24 @@ func (s *Store) SaveFallbackAnalysis(ctx context.Context, email string, a Analys
 		a.Category, a.Summary, a.Recommendation, a.Confidence, unix(at), strings.ToLower(email))
 	return err
 }
+
+// ClearMailData removes the cached messages, sender aggregates/analysis and
+// sync timestamps, e.g. when the account is disconnected. The action history
+// and user preferences (such as the sync window) are kept.
+func (s *Store) ClearMailData(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`DELETE FROM messages`,
+		`DELETE FROM senders`,
+		`DELETE FROM settings WHERE key IN ('` + SettingLastSync + `', '` + SettingLastAnalyze + `')`,
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

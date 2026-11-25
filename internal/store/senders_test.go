@@ -249,3 +249,35 @@ func TestFallbackFlag(t *testing.T) {
 		t.Fatal("fallback flag not cleared")
 	}
 }
+
+func TestClearMailDataKeepsHistory(t *testing.T) {
+	s := openTest(t)
+	seedAnalyzed(t, s)
+	if err := s.SetTimeSetting(ctx, SettingLastSync, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSetting(ctx, SettingWindow, "3m"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LogAction(ctx, ActionLog{SenderEmail: "a@x.com", Action: "trash", OK: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ClearMailData(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if known, _ := s.KnownMessageIDs(ctx); len(known) != 0 {
+		t.Fatalf("messages left: %d", len(known))
+	}
+	if all, _ := s.ListSenders(ctx, SenderFilter{IncludeDone: true}); len(all) != 0 {
+		t.Fatalf("senders left: %d", len(all))
+	}
+	if last, _ := s.GetTimeSetting(ctx, SettingLastSync); !last.IsZero() {
+		t.Fatal("last sync should be cleared")
+	}
+	if w, _ := s.GetSetting(ctx, SettingWindow, ""); w != "3m" {
+		t.Fatalf("window preference should be kept, got %q", w)
+	}
+	if logs, _ := s.ListActions(ctx, 10); len(logs) != 1 {
+		t.Fatalf("history should be kept, got %d rows", len(logs))
+	}
+}

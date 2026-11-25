@@ -6,7 +6,14 @@ templ Dashboard(d DashboardData) {
 			<div>
 				<h1 class="text-lg font-semibold">Email Cleanup</h1>
 				<p class="text-sm text-zinc-500">
-					{ d.Account } · <a href="/history" class="underline">History</a>
+					{ d.Account } · <a href="/history" class="underline">History</a> ·
+					<button
+						type="button"
+						class="underline hover:text-red-600"
+						hx-post="/auth/disconnect"
+						hx-swap="none"
+						hx-confirm={ DisconnectPrompt(d.Account) }
+					>Disconnect</button>
 				</p>
 			</div>
 			<div class="flex flex-wrap items-center gap-3">

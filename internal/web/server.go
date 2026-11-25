@@ -2,6 +2,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 
 	"golang.org/x/oauth2"
@@ -20,6 +21,8 @@ type Deps struct {
 	// AllowedHosts lists the exact Host header values accepted (DNS-rebinding
 	// guard). When empty the check is disabled.
 	AllowedHosts []string
+	// RevokeToken revokes the Google grant on disconnect. nil skips revocation (tests).
+	RevokeToken func(ctx context.Context, tok *oauth2.Token) error
 }
 
 type Server struct {
@@ -41,6 +44,7 @@ func (s *Server) routes() {
 	s.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(staticFS)))
 	s.mux.HandleFunc("GET /auth/google", s.handleAuthStart)
 	s.mux.HandleFunc("GET /auth/callback", s.handleAuthCallback)
+	s.mux.HandleFunc("POST /auth/disconnect", s.handleDisconnect)
 
 	s.mux.HandleFunc("GET /{$}", s.handleDashboard)
 	s.mux.HandleFunc("GET /overview", s.handleOverview)

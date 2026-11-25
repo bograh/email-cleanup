@@ -78,6 +78,7 @@ func run() error {
 		Classifier:   llm.New(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel),
 		Runner:       runner,
 		AllowedHosts: allowedHosts(cfg.Addr),
+		RevokeToken:  gmail.RevokeToken,
 	})
 	srv := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 

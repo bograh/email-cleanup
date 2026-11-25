@@ -28,5 +28,6 @@ Everything runs on your machine. Only sender addresses, counts, and a few subjec
 ## Notes
 
 - **Weekly re-login:** OAuth apps in Testing mode get refresh tokens that expire after 7 days. When that happens, the dashboard shows a **Reconnect Gmail** button.
+- **Disconnect** (next to your email in the header) revokes the app's Google access, forgets the token and deletes the cached mail data on this computer. Your action history is kept. To switch accounts, disconnect and then connect again.
 - The app only listens on `127.0.0.1`.
 - `make test` runs the test suite. On macOS, use `make TAILWIND_PLATFORM=macos-arm64 run`.

@@ -98,6 +98,12 @@
     }
   });
 
+  // htmx doesn't swap error responses; surface their message instead of doing nothing.
+  document.addEventListener('htmx:responseError', function (e) {
+    var msg = (e.detail.xhr && e.detail.xhr.responseText || '').trim();
+    window.alert(msg || 'Request failed (' + e.detail.xhr.status + ').');
+  });
+
   document.addEventListener('htmx:afterSettle', function () {
     renderSelection();
     syncCategoryCards();

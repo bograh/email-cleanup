@@ -2,8 +2,24 @@ package web
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 )
+
+// allowedHost rejects requests whose Host header is not in the allowlist, which
+// defeats DNS-rebinding. An empty list disables the check.
+func allowedHost(hosts []string, next http.Handler) http.Handler {
+	if len(hosts) == 0 {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !slices.Contains(hosts, r.Host) {
+			http.Error(w, "unexpected Host header", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // sameOrigin rejects POSTs whose Origin (or, failing that, Referer) is not this server.
 func sameOrigin(next http.Handler) http.Handler {

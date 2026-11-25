@@ -17,6 +17,9 @@ type Deps struct {
 	NewMailbox func(tok *oauth2.Token) (gmail.Mailbox, error)
 	Classifier jobs.Classifier
 	Runner     *jobs.Runner
+	// AllowedHosts lists the exact Host header values accepted (DNS-rebinding
+	// guard). When empty the check is disabled.
+	AllowedHosts []string
 }
 
 type Server struct {
@@ -31,7 +34,7 @@ func New(d Deps) *Server {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	sameOrigin(s.mux).ServeHTTP(w, r)
+	allowedHost(s.AllowedHosts, sameOrigin(s.mux)).ServeHTTP(w, r)
 }
 
 func (s *Server) routes() {

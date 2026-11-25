@@ -2,12 +2,14 @@ package web
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"email-cleanup/internal/gmail"
 	"email-cleanup/internal/store"
 )
 
@@ -111,5 +113,14 @@ func TestAuthFailedClearsToken(t *testing.T) {
 	}
 	if _, _, err := env.srv.mailbox(ctx); err != nil {
 		t.Fatalf("mailbox: %v", err)
+	}
+	if !env.srv.authFailed(ctx, fmt.Errorf("list inbox: %w", gmail.ErrAuth)) {
+		t.Fatal("wrapped ErrAuth not treated as auth failure")
+	}
+	if _, _, err := env.srv.mailbox(ctx); !errors.Is(err, errNotConnected) {
+		t.Fatalf("token should be cleared, mailbox err = %v", err)
+	}
+	if v, _ := env.store.GetSetting(ctx, store.SettingReconnect, ""); v != "1" {
+		t.Fatalf("reconnect flag = %q", v)
 	}
 }

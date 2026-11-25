@@ -25,13 +25,15 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 			kind = actions.FilterArchive
 		}
 	}
-	if _, err := s.Store.GetSender(ctx, email); errors.Is(err, store.ErrNotFound) {
+	existing, err := s.Store.GetSender(ctx, email)
+	if errors.Is(err, store.ErrNotFound) {
 		http.Error(w, "unknown sender", http.StatusNotFound)
 		return
 	} else if err != nil {
 		serverError(w, err)
 		return
 	}
+	email = existing.Email // canonical, lowercased form
 	mb, _, ok := s.requireMailbox(w, r)
 	if !ok {
 		return
@@ -68,6 +70,7 @@ func (s *Server) parseBulk(w http.ResponseWriter, r *http.Request) (actions.Kind
 		return "", nil, false
 	}
 	var senders []store.Sender
+	seen := make(map[string]bool)
 	for _, email := range r.PostForm["senders"] {
 		snd, err := s.Store.GetSender(r.Context(), email)
 		if errors.Is(err, store.ErrNotFound) {
@@ -77,6 +80,10 @@ func (s *Server) parseBulk(w http.ResponseWriter, r *http.Request) (actions.Kind
 			serverError(w, err)
 			return "", nil, false
 		}
+		if seen[snd.Email] {
+			continue
+		}
+		seen[snd.Email] = true
 		senders = append(senders, snd)
 	}
 	if len(senders) == 0 {

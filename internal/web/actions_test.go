@@ -121,3 +121,29 @@ func TestHistoryPage(t *testing.T) {
 		t.Fatalf("history %s", body)
 	}
 }
+
+func TestActionCanonicalizesSenderEmail(t *testing.T) {
+	env := newTestEnv(t, true)
+	seedSender(t, env.store, "news@shop.com", 1, "", "")
+	env.post("/senders/News@Shop.com/actions/archive", url.Values{"filter": {"1"}})
+	if f := env.mb.FilterCalls(); len(f) != 1 || f[0].From != "news@shop.com" {
+		t.Fatalf("filters %+v", f)
+	}
+	if c := env.mb.ModifyCalls(); len(c) != 1 || len(c[0].IDs) != 1 {
+		t.Fatalf("modify calls %+v", c)
+	}
+	logs, _ := env.store.ListActions(ctx, 1)
+	if len(logs) != 1 || logs[0].SenderEmail != "news@shop.com" {
+		t.Fatalf("logs %+v", logs)
+	}
+}
+
+func TestBulkDeduplicatesSenders(t *testing.T) {
+	env := newTestEnv(t, true)
+	seedSender(t, env.store, "a@x.com", 2, "", "")
+	form := url.Values{"action": {"archive"}, "senders": {"a@x.com", "A@x.com", "a@x.com"}}
+	env.post("/actions/bulk", form)
+	if n := len(env.mb.ModifyCalls()); n != 1 {
+		t.Fatalf("modify calls %d, want 1", n)
+	}
+}

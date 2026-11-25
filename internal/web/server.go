@@ -43,4 +43,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /overview", s.handleOverview)
 	s.mux.HandleFunc("GET /senders", s.handleSenders)
 	s.mux.HandleFunc("GET /senders/{email}/samples", s.handleSamples)
+
+	s.mux.HandleFunc("POST /jobs/sync", s.handleSync)
+	s.mux.HandleFunc("POST /jobs/analyze", s.handleAnalyze)
+	s.mux.HandleFunc("GET /jobs/status", s.handleJobStatus)
+	s.mux.HandleFunc("POST /settings/window", s.handleSetWindow)
 }

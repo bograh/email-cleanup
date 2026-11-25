@@ -1,0 +1,85 @@
+package views
+
+import (
+	"email-cleanup/internal/actions"
+	"email-cleanup/internal/store"
+)
+
+templ ConfirmBulk(action string, senders []store.Sender, total int) {
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+		<form class="group w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-zinc-900" hx-post="/actions/bulk" hx-target="#modal" hx-disabled-elt="find button">
+			<h2 class="text-lg font-semibold">{ BulkTitle(action) }</h2>
+			<p class="mt-2 text-sm">This affects { Itoa(len(senders)) } senders and { Itoa(total) } inbox messages.</p>
+			if action == "trash" {
+				<p class="mt-1 text-xs text-zinc-500">Trashed mail stays recoverable in Gmail Trash for 30 days.</p>
+			}
+			<ul class="mt-3 max-h-48 space-y-0.5 overflow-y-auto text-xs text-zinc-500">
+				for _, s := range senders {
+					<li>
+						{ s.Email } ({ Itoa(s.MessageCount) })
+						if action == "recommended" {
+							if !s.Analyzed || s.Fallback {
+								→ skip (not analyzed)
+							} else {
+								→ { s.Recommendation }
+							}
+						}
+					</li>
+				}
+			</ul>
+			<input type="hidden" name="action" value={ action }/>
+			for _, s := range senders {
+				<input type="hidden" name="senders" value={ s.Email }/>
+			}
+			<p class="mt-4 hidden items-center gap-2 text-sm text-zinc-500 group-[.htmx-request]:flex" role="status">
+				@spinner()
+				Working on { Itoa(len(senders)) } senders. Unsubscribing and moving mail can take a minute, so keep this tab open.
+			</p>
+			<div class="mt-6 flex justify-end gap-2">
+				<button type="button" class={ btnSecondary } data-close-modal>Cancel</button>
+				<button type="submit" class={ btnPrimary }>
+					<span class="group-[.htmx-request]:hidden">Confirm</span>
+					<span class="hidden items-center gap-2 group-[.htmx-request]:inline-flex">
+						@spinner()
+						Applying…
+					</span>
+				</button>
+			</div>
+		</form>
+	</div>
+}
+
+templ BulkResult(results []actions.Result) {
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+		<div class="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-zinc-900">
+			<h2 class="text-lg font-semibold">Done</h2>
+			<p class="mt-1 text-sm text-zinc-500">{ Itoa(countOK(results)) } succeeded, { Itoa(len(results) - countOK(results)) } failed.</p>
+			<ul class="mt-3 max-h-72 space-y-1 overflow-y-auto text-sm">
+				for _, r := range results {
+					<li>
+						if r.OK {
+							<span class="text-emerald-600">✓</span>
+						} else {
+							<span class="text-red-600">✗</span>
+						}
+						<span class="font-medium">{ r.Sender }</span>
+						<span class="text-zinc-500">{ r.Detail }</span>
+						if r.ManualLink != "" {
+							<a href={ templ.URL(r.ManualLink) } target="_blank" rel="noopener noreferrer" class="underline">open ↗</a>
+						}
+					</li>
+				}
+			</ul>
+			<div class="mt-6 flex justify-end">
+				<button type="button" class={ btnSecondary } data-close-modal>Close</button>
+			</div>
+		</div>
+	</div>
+}
+
+templ spinner() {
+	<svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+		<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+		<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+	</svg>
+}

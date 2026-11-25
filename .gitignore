@@ -1,0 +1,7 @@
+/bin/
+/email-cleanup
+*.db
+*.db-shm
+*.db-wal
+.env
+internal/web/static/app.css

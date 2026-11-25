@@ -5,9 +5,19 @@ import (
 	"net/http"
 
 	"email-cleanup/internal/actions"
+	"email-cleanup/internal/jobs"
 	"email-cleanup/internal/store"
 	"email-cleanup/internal/web/views"
 )
+
+const syncRunningMsg = "A sync is running. Try again when it finishes."
+
+// syncRunning reports whether a sync job is in progress. Cleanup actions are
+// refused meanwhile because the sync's final reconcile would undo them.
+func (s *Server) syncRunning() bool {
+	p := s.Runner.Status()
+	return p.Running && p.Kind == jobs.KindSync
+}
 
 func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -34,6 +44,10 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email = existing.Email // canonical, lowercased form
+	if s.syncRunning() {
+		render(w, r, views.SenderRow(views.RowState{Sender: existing, Error: syncRunningMsg}))
+		return
+	}
 	mb, _, ok := s.requireMailbox(w, r)
 	if !ok {
 		return
@@ -115,6 +129,14 @@ func (s *Server) handleBulkApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	if s.syncRunning() {
+		results := make([]actions.Result, 0, len(senders))
+		for _, snd := range senders {
+			results = append(results, actions.Result{Sender: snd.Email, Action: kind, Detail: syncRunningMsg})
+		}
+		render(w, r, views.BulkResult(results))
+		return
+	}
 	svc := actions.NewService(s.Store, mb)
 	results := make([]actions.Result, 0, len(senders))
 	for _, snd := range senders {

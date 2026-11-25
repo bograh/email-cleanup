@@ -1,12 +1,14 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"strings"
 	"testing"
 
 	"email-cleanup/internal/gmail"
+	"email-cleanup/internal/jobs"
 	"email-cleanup/internal/store"
 )
 
@@ -145,5 +147,26 @@ func TestBulkDeduplicatesSenders(t *testing.T) {
 	env.post("/actions/bulk", form)
 	if n := len(env.mb.ModifyCalls()); n != 1 {
 		t.Fatalf("modify calls %d, want 1", n)
+	}
+}
+
+func TestActionsRefusedDuringSync(t *testing.T) {
+	env := newTestEnv(t, true)
+	seedSender(t, env.store, "news@shop.com", 2, "", "trash")
+	release := make(chan struct{})
+	defer close(release)
+	if err := env.runner.Start(jobs.KindSync, func(context.Context, *jobs.Reporter) error { <-release; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	rec := env.post("/senders/news@shop.com/actions/trash", nil)
+	if !strings.Contains(rec.Body.String(), "A sync is running") {
+		t.Fatalf("row body %s", rec.Body.String())
+	}
+	rec = env.post("/actions/bulk", url.Values{"action": {"trash"}, "senders": {"news@shop.com"}})
+	if !strings.Contains(rec.Body.String(), "A sync is running") || !strings.Contains(rec.Body.String(), "0 succeeded") {
+		t.Fatalf("bulk body %s", rec.Body.String())
+	}
+	if n := len(env.mb.ModifyCalls()); n != 0 {
+		t.Fatalf("modify calls = %d", n)
 	}
 }

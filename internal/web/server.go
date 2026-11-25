@@ -1,0 +1,41 @@
+// Package web serves the dashboard UI.
+package web
+
+import (
+	"net/http"
+
+	"golang.org/x/oauth2"
+
+	"email-cleanup/internal/gmail"
+	"email-cleanup/internal/jobs"
+	"email-cleanup/internal/store"
+)
+
+type Deps struct {
+	Store      *store.Store
+	OAuth      *oauth2.Config
+	NewMailbox func(tok *oauth2.Token) (gmail.Mailbox, error)
+	Classifier jobs.Classifier
+	Runner     *jobs.Runner
+}
+
+type Server struct {
+	Deps
+	mux *http.ServeMux
+}
+
+func New(d Deps) *Server {
+	s := &Server{Deps: d, mux: http.NewServeMux()}
+	s.routes()
+	return s
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	sameOrigin(s.mux).ServeHTTP(w, r)
+}
+
+func (s *Server) routes() {
+	s.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(staticFS)))
+	s.mux.HandleFunc("GET /auth/google", s.handleAuthStart)
+	s.mux.HandleFunc("GET /auth/callback", s.handleAuthCallback)
+}

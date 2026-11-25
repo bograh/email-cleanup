@@ -1,0 +1,33 @@
+package views
+
+import "email-cleanup/internal/jobs"
+
+// JobStatus renders the Sync/Analyze buttons and progress. While a job runs it polls itself.
+templ JobStatus(p jobs.Progress, notice string) {
+	<div
+		id="job-status"
+		class="flex flex-wrap items-center gap-3"
+		if p.Running {
+			hx-get="/jobs/status?poll=1"
+			hx-trigger="every 1s"
+			hx-swap="outerHTML"
+		}
+	>
+		<button type="button" class={ btnPrimary } hx-post="/jobs/sync" hx-include="#window" hx-target="#job-status" hx-swap="outerHTML" disabled?={ p.Running }>Sync</button>
+		<button type="button" class={ btnSecondary } hx-post="/jobs/analyze" hx-target="#job-status" hx-swap="outerHTML" disabled?={ p.Running }>Analyze</button>
+		if p.Running {
+			<span class="text-sm text-zinc-500">{ jobLabel(p) }</span>
+			if p.Total > 0 {
+				<progress class="h-2 w-40 accent-zinc-900 dark:accent-zinc-100" max={ Itoa(p.Total) } value={ Itoa(p.Done) }></progress>
+				<span class="text-sm tabular-nums text-zinc-500">{ Itoa(p.Done) }/{ Itoa(p.Total) }</span>
+			}
+		} else if p.Err != "" {
+			<span class="text-sm text-red-600 dark:text-red-400">{ jobLabel(p) } failed: { p.Err }</span>
+		} else if !p.FinishedAt.IsZero() {
+			<span class="text-sm text-emerald-700 dark:text-emerald-400">{ jobLabel(p) } ({ FmtAgo(p.FinishedAt) })</span>
+		}
+		if notice != "" {
+			<span class="text-sm text-amber-700 dark:text-amber-300">{ notice }</span>
+		}
+	</div>
+}

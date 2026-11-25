@@ -1,0 +1,45 @@
+package views
+
+import (
+	"time"
+
+	"email-cleanup/internal/store"
+)
+
+templ Overview(o store.Overview, cats []store.CategoryStat, lastSync time.Time) {
+	if o.Senders == 0 {
+		<div class="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700">
+			No mail synced yet. Click <strong>Sync</strong> to scan your inbox, then <strong>Analyze</strong> to categorize it.
+		</div>
+	} else {
+		<p class="mb-2 text-xs text-zinc-500">Last sync { FmtAgo(lastSync) }</p>
+		<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+			@stat("Inbox messages", o.InboxMessages)
+			@stat("Senders", o.Senders)
+			@stat("Safe to clean", o.SafeToClean)
+			@stat("Can unsubscribe", o.Unsubscribable)
+		</div>
+		<div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+			<button type="button" data-category="" class={ cardClass, "ring-2" }>
+				<div class="font-medium">All</div>
+				<div class="text-xs text-zinc-500">Every pending sender</div>
+			</button>
+			for _, c := range cats {
+				<button type="button" data-category={ c.Name } class={ cardClass }>
+					<div class="flex items-baseline justify-between gap-2">
+						<span class="font-medium">{ c.Name }</span>
+						<span class="text-sm tabular-nums text-zinc-500">{ Itoa(c.Messages) }</span>
+					</div>
+					<div class="text-xs text-zinc-500">{ Itoa(c.Senders) } senders · { CategoryDescriptions[c.Name] }</div>
+				</button>
+			}
+		</div>
+	}
+}
+
+templ stat(label string, n int) {
+	<div class="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+		<div class="text-xs uppercase tracking-wide text-zinc-500">{ label }</div>
+		<div class="mt-1 text-2xl font-semibold tabular-nums">{ Itoa(n) }</div>
+	</div>
+}

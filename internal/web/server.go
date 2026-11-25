@@ -38,4 +38,9 @@ func (s *Server) routes() {
 	s.mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(staticFS)))
 	s.mux.HandleFunc("GET /auth/google", s.handleAuthStart)
 	s.mux.HandleFunc("GET /auth/callback", s.handleAuthCallback)
+
+	s.mux.HandleFunc("GET /{$}", s.handleDashboard)
+	s.mux.HandleFunc("GET /overview", s.handleOverview)
+	s.mux.HandleFunc("GET /senders", s.handleSenders)
+	s.mux.HandleFunc("GET /senders/{email}/samples", s.handleSamples)
 }

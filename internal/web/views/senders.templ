@@ -1,0 +1,107 @@
+package views
+
+import "email-cleanup/internal/store"
+
+templ SenderTable(rows []store.Sender) {
+	if len(rows) == 0 {
+		<p class="py-12 text-center text-sm text-zinc-500">No senders match. Sync your inbox or change the filters.</p>
+	} else {
+		<div class="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+			<table class="w-full text-left text-sm">
+				<thead class="bg-zinc-100 text-xs uppercase text-zinc-500 dark:bg-zinc-950">
+					<tr>
+						<th class="p-2"><input type="checkbox" data-select-all aria-label="Select all"/></th>
+						<th class="p-2">Sender</th>
+						<th class="p-2 text-right">Msgs</th>
+						<th class="p-2">Latest</th>
+						<th class="p-2">Summary</th>
+						<th class="p-2">AI says</th>
+						<th class="p-2">Actions</th>
+					</tr>
+				</thead>
+				for _, s := range rows {
+					@SenderRow(RowState{Sender: s})
+				}
+			</table>
+		</div>
+	}
+}
+
+templ SenderRow(st RowState) {
+	<tbody id={ RowID(st.Sender.Email) } class={ rowClass(st) }>
+		<tr class="border-t border-zinc-200 align-top dark:border-zinc-800">
+			<td class="p-2">
+				if st.Sender.Status == store.StatusPending {
+					<input type="checkbox" name="senders" value={ st.Sender.Email } form="bulk-form" aria-label="Select sender"/>
+				}
+			</td>
+			<td class="p-2">
+				<button type="button" class="text-left" title="Show recent subjects" hx-get={ SamplesURL(st.Sender.Email) } hx-target={ "#" + RowID(st.Sender.Email) + "-samples" } hx-swap="innerHTML">
+					<div class="font-medium">{ displayName(st.Sender) }</div>
+					<div class="text-xs text-zinc-500">{ st.Sender.Email }</div>
+				</button>
+			</td>
+			<td class="p-2 text-right tabular-nums">{ Itoa(st.Sender.MessageCount) }</td>
+			<td class="whitespace-nowrap p-2 text-zinc-500">{ FmtDate(st.Sender.LatestDate) }</td>
+			<td class="p-2 text-zinc-600 dark:text-zinc-300">
+				if st.Sender.Analyzed {
+					<div>{ st.Sender.Summary }</div>
+					<div class="text-xs text-zinc-400">{ st.Sender.Category }</div>
+				} else {
+					<span class="text-zinc-400">Not analyzed</span>
+				}
+			</td>
+			<td class="p-2">
+				if st.Sender.Recommendation != "" {
+					<span class={ "whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium", RecBadgeClass(st.Sender.Recommendation) }>
+						{ st.Sender.Recommendation } { Pct(st.Sender.Confidence) }
+					</span>
+				}
+			</td>
+			<td class="p-2">
+				if st.Sender.Status == store.StatusPending {
+					<div class="flex flex-wrap items-center gap-1">
+						if st.Sender.HasUnsubscribe {
+							<button type="button" class={ btnSmall } hx-post={ ActionURL(st.Sender.Email, "unsubscribe") } hx-target={ "#" + RowID(st.Sender.Email) } hx-swap="outerHTML">Unsubscribe</button>
+						}
+						<button type="button" class={ btnSmall } hx-post={ ActionURL(st.Sender.Email, "archive") } hx-include="closest tr" hx-target={ "#" + RowID(st.Sender.Email) } hx-swap="outerHTML">Archive</button>
+						<button type="button" class={ btnSmallDanger } hx-post={ ActionURL(st.Sender.Email, "trash") } hx-include="closest tr" hx-target={ "#" + RowID(st.Sender.Email) } hx-swap="outerHTML">Trash</button>
+						<button type="button" class={ btnSmall } hx-post={ ActionURL(st.Sender.Email, "keep") } hx-target={ "#" + RowID(st.Sender.Email) } hx-swap="outerHTML">Keep</button>
+						<label class="flex items-center gap-1 text-xs text-zinc-500" title="Also create a Gmail filter for future mail from this sender">
+							<input type="checkbox" name="filter" value="1"/>
+							+ filter
+						</label>
+					</div>
+				} else {
+					<span class="text-xs text-zinc-500">{ statusLabel(st.Sender.Status) }</span>
+				}
+				if st.Notice != "" {
+					<div class="mt-1 text-xs text-emerald-700 dark:text-emerald-400">{ st.Notice }</div>
+				}
+				if st.ManualLink != "" {
+					<a href={ templ.URL(st.ManualLink) } target="_blank" rel="noopener noreferrer" class="mt-1 block text-xs underline">Open unsubscribe page ↗</a>
+				}
+				if st.Error != "" {
+					<div class="mt-1 text-xs text-red-600 dark:text-red-400">{ st.Error }</div>
+				}
+			</td>
+		</tr>
+		<tr>
+			<td></td>
+			<td colspan="6" id={ RowID(st.Sender.Email) + "-samples" } class="px-2"></td>
+		</tr>
+	</tbody>
+}
+
+templ Samples(msgs []store.Message) {
+	<ul class="space-y-1 py-2 text-xs text-zinc-600 dark:text-zinc-300">
+		for _, m := range msgs {
+			<li>
+				<span class="text-zinc-400">{ FmtDate(m.Date) }</span>
+				·
+				<span class="font-medium">{ m.Subject }</span>
+				— { m.Snippet }
+			</li>
+		}
+	</ul>
+}

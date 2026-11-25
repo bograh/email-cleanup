@@ -333,7 +333,7 @@ func BulkBar() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<form id=\"bulk-form\" class=\"fixed inset-x-0 bottom-4 z-40 mx-auto hidden w-fit items-center gap-3 rounded-full border border-zinc-200 bg-white px-4 py-2 shadow-lg dark:border-zinc-700 dark:bg-zinc-900\" hx-post=\"/actions/bulk/confirm\" hx-target=\"#modal\"><span class=\"text-sm\"><span data-selected-count>0</span> selected</span> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<form id=\"bulk-form\" class=\"fixed inset-x-0 bottom-4 z-40 mx-auto hidden w-fit items-center gap-3 rounded-full border border-zinc-200 bg-white px-4 py-2 shadow-lg dark:border-zinc-700 dark:bg-zinc-900\" hx-post=\"/actions/bulk/confirm\" hx-target=\"#modal\" hx-disabled-elt=\"find button\"><div data-selected-inputs class=\"hidden\"></div><span class=\"text-sm\"><span data-selected-count>0</span> selected</span> <button type=\"button\" class=\"text-sm text-zinc-500 underline\" data-clear-selection>Clear</button> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

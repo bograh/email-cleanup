@@ -16,7 +16,7 @@ import (
 func TestStaticAssetsServed(t *testing.T) {
 	env := newTestEnv(t, false)
 	rec := env.get("/static/app.js")
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "updateBulk") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "renderSelection") {
 		t.Fatalf("code %d", rec.Code)
 	}
 	if rec := env.get("/static/htmx.min.js"); rec.Code != 200 {

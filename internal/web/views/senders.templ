@@ -28,11 +28,11 @@ templ SenderTable(rows []store.Sender) {
 }
 
 templ SenderRow(st RowState) {
-	<tbody id={ RowID(st.Sender.Email) } class={ rowClass(st) }>
+	<tbody id={ RowID(st.Sender.Email) } class={ rowClass(st) } data-sender-row={ st.Sender.Email }>
 		<tr class="border-t border-zinc-200 align-top dark:border-zinc-800">
 			<td class="p-2">
 				if st.Sender.Status == store.StatusPending {
-					<input type="checkbox" name="senders" value={ st.Sender.Email } form="bulk-form" aria-label="Select sender"/>
+					<input type="checkbox" data-sender-select value={ st.Sender.Email } aria-label="Select sender"/>
 				}
 			</td>
 			<td class="p-2">

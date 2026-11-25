@@ -170,3 +170,26 @@ func TestActionsRefusedDuringSync(t *testing.T) {
 		t.Fatalf("modify calls = %d", n)
 	}
 }
+
+func TestBulkMarkupForLoadingAndPersistentSelection(t *testing.T) {
+	env := newTestEnv(t, true)
+	seedSender(t, env.store, "a@x.com", 1, "", "trash")
+
+	confirm := env.post("/actions/bulk/confirm", url.Values{"action": {"recommended"}, "senders": {"a@x.com"}}).Body.String()
+	for _, want := range []string{`hx-disabled-elt="find button"`, "Applying…", "group-[.htmx-request]:flex"} {
+		if !strings.Contains(confirm, want) {
+			t.Errorf("confirm modal missing %q", want)
+		}
+	}
+
+	table := env.get("/senders").Body.String()
+	if !strings.Contains(table, `data-sender-select value="a@x.com"`) || !strings.Contains(table, `data-sender-row="a@x.com"`) {
+		t.Fatalf("row selection hooks missing: %s", table)
+	}
+	if strings.Contains(table, `form="bulk-form"`) {
+		t.Fatal("rows must not submit themselves; JS mirrors the selection into the bulk form")
+	}
+	if dash := env.get("/").Body.String(); !strings.Contains(dash, "data-selected-inputs") || !strings.Contains(dash, "data-clear-selection") {
+		t.Fatal("bulk bar missing selection holder or Clear button")
+	}
+}
